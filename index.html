@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מערכת שליפת נתוני שוק</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="max-w-md w-full bg-slate-800 p-8 rounded-2xl shadow-2xl border border-slate-700">
+        <h1 class="text-2xl font-bold text-center mb-6 text-blue-400">לוח בקרה פיננסי</h1>
+        
+        <form id="stockForm" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium mb-1 text-slate-400">סימול מניה (Ticker)</label>
+                <input type="text" id="ticker" placeholder="למשל: AAPL" required
+                    class="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all">
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium mb-1 text-slate-400">תאריך התחלה</label>
+                    <input type="date" id="startDate" required
+                        class="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1 text-slate-400">תאריך סיום</label>
+                    <input type="date" id="endDate" required
+                        class="w-full bg-slate-700 border border-slate-600 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all">
+                </div>
+            </div>
+
+            <button type="submit" id="submitBtn"
+                class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg transition-colors shadow-lg flex items-center justify-center space-x-2">
+                <span id="btnText">משוך נתונים לגיליון</span>
+                <div id="spinner" class="hidden w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
+            </button>
+        </form>
+
+        <div id="statusMessage" class="mt-6 p-3 rounded-lg text-sm text-center hidden"></div>
+    </div>
+
+    <script>
+        // החלף את הכתובת הזו ב-URL שקיבלת מה-Google Apps Script
+        const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyEtP7GiO6VVWjBU1TETZ9ArZSj7S5Z_EFMgxHbB-jkSBIMAMX4x5UE7vgChtRnQcBt/exec';
+
+        const form = document.getElementById('stockForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const btnText = document.getElementById('btnText');
+        const spinner = document.getElementById('spinner');
+        const statusMessage = document.getElementById('statusMessage');
+
+        // האזנה לאירוע שליחת הטופס
+        form.addEventListener('submit', async (e) => {
+            // מניעת רענון הדף (התנהגות ברירת המחדל של טפסים)
+            e.preventDefault();
+
+            // איסוף הערכים מהשדות
+            const payload = {
+                ticker: document.getElementById('ticker').value.toUpperCase(),
+                startDate: document.getElementById('startDate').value,
+                endDate: document.getElementById('endDate').value
+            };
+
+            // הצגת מצב טעינה למשתמש
+            setLoading(true);
+            hideStatus();
+
+            try {
+                // שליחת הבקשה ל-Google Apps Script באמצעות fetch
+                const response = await fetch(WEB_APP_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', // נדרש בגלל מגבלות CORS של Apps Script בבקשות POST פשוטות
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                /* הערה חשובה: בגלל מצב 'no-cors', הדפדפן לא יכול לקרוא את תוכן התשובה (JSON).
+                   אנחנו נניח שהשליחה הצליחה אם לא נזרקה שגיאת רשת.
+                */
+                showStatus('הבקשה נשלחה בהצלחה! הנתונים מתעדכנים בגיליון.', 'success');
+            } catch (error) {
+                console.error('Error:', error);
+                showStatus('אירעה שגיאה בחיבור לשרת. בדוק את ה-URL שלך.', 'error');
+            } finally {
+                setLoading(false);
+            }
+        });
+
+        // פונקציה לניהול נראות מצב הטעינה
+        function setLoading(isLoading) {
+            submitBtn.disabled = isLoading;
+            if (isLoading) {
+                btnText.textContent = 'טוען נתונים, אנא המתן...';
+                spinner.classList.remove('hidden');
+                submitBtn.classList.add('opacity-75', 'cursor-not-allowed');
+            } else {
+                btnText.textContent = 'משוך נתונים לגיליון';
+                spinner.classList.add('hidden');
+                submitBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+            }
+        }
+
+        // פונקציה להצגת הודעות סטטוס
+        function showStatus(msg, type) {
+            statusMessage.textContent = msg;
+            statusMessage.classList.remove('hidden', 'bg-red-900/50', 'text-red-200', 'bg-green-900/50', 'text-green-200');
+            
+            if (type === 'error') {
+                statusMessage.classList.add('bg-red-900/50', 'text-red-200', 'border', 'border-red-700');
+            } else {
+                statusMessage.classList.add('bg-green-900/50', 'text-green-200', 'border', 'border-green-700');
+            }
+        }
+
+        function hideStatus() {
+            statusMessage.classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
